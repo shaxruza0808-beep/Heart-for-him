@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>heart.PROTOCOL_v2.0</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ЭКРАН 1: ТЕРМИНАЛ */
+    #intro {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 28px;
+      background: #000000;
+      z-index: 10;
+      cursor: pointer;
+      transition: opacity 0.6s ease;
+    }
+
+    #intro.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .intro-inner {
+      max-width: 520px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .line {
+      font-size: clamp(13px, 3.6vw, 17px);
+      line-height: 1.8;
+      letter-spacing: 0.2px;
+      min-height: 1.8em;
+      white-space: pre-wrap;
+    }
+
+    .sys-tag { color: #e0566b; font-weight: 700; }
+    .sys-text { color: #f06277; }
+    .status-tag { color: #ffffff; font-weight: 700; }
+    .status-ok { color: #39d98a; font-weight: 700; letter-spacing: 1px; }
+    .prompt-line {
+      margin-top: 22px;
+      color: #e6e6e6;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    .prompt-line.visible { opacity: 1; }
+
+    .btn-wrap {
+      margin-top: 18px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+    .btn-wrap.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #secret-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 22px;
+      background: rgba(140, 22, 42, 0.28);
+      border: 1.5px solid #e03c58;
+      border-radius: 6px;
+      color: #ffdce3;
+      font-family: inherit;
+      font-size: clamp(12px, 3.3vw, 15px);
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+    }
+
+    #secret-btn:hover { background: rgba(224, 60, 88, 0.35); }
+    #secret-btn:active { transform: scale(0.97); }
+
+    .hint {
+      margin-top: 22px;
+      font-size: clamp(11px, 2.9vw, 13px);
+      color: #666666;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+    .hint.visible { opacity: 1; }
+
+    /* ЭКРАН 2: СЕРДЦЕ + ОКНО КОДА */
+    #stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 10px 18px;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+      background: #000000;
+    }
+
+    #stage.visible { opacity: 1; }
+
+    #heart-wrap {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #heart-canvas { display: block; }
+
+    /* ОКНО КОДА ВНИЗУ */
+    #code-window {
+      width: min(94vw, 520px);
+      background: rgba(18, 18, 20, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+      color: #a0a0a8;
+    }
+
+    .dots { display: flex; gap: 6px; align-items: center; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+    .close-x { color: #666; font-size: 13px; }
+
+    #code-body {
+      height: 150px;
+      overflow: hidden;
+      padding: 10px 12px;
+      font-size: 11px;
+      line-height: 1.55;
+      color: #d4d4d4;
+    }
+
+    #code-content { transition: transform 0.2s linear; }
+    .cl { display: flex; gap: 12px; white-space: pre; }
+    .ln { color: #4f4f58; min-width: 18px; text-align: right; user-select: none; }
+
+    .kw { color: #c792ea; }
+    .fn { color: #82aaff; }
+    .st { color: #c3e88d; }
+    .nu { color: #f78c6c; }
+  </style>
+</head>
+<body>
+
+  <div id="intro">
+    <div class="intro-inner">
+      <div class="line" id="line1"></div>
+      <div class="line" id="line2"></div>
+      <div class="line prompt-line" id="line3">&gt; Секретное сообщение для тебя, открой его</div>
+      <div class="btn-wrap" id="btnWrap">
+        <button id="secret-btn" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          СЕКРЕТНОЕ СООБЩЕНИЕ
+        </button>
+      </div>
+      <div class="hint" id="hint">(или просто нажми в любом месте)</div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="heart-wrap">
+      <canvas id="heart-canvas"></canvas>
+    </div>
+
+    <div id="code-window">
+      <div class="code-header">
+        <div class="dots">
+          <span class="dot r"></span>
+          <span class="dot y"></span>
+          <span class="dot g"></span>
+        </div>
+        <span>heart.py — main()</span>
+        <span class="close-x">×</span>
+      </div>
+      <div id="code-body">
+        <div id="code-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const line1 = document.getElementById('line1');
+    const line2 = document.getElementById('line2');
+    const line3 = document.getElementById('line3');
+    const btnWrap = document.getElementById('btnWrap');
+    const hint = document.getElementById('hint');
+    const intro = document.getElementById('intro');
+    const stage = document.getElementById('stage');
+
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    async function typeIntro() {
+      const prefix1 = '[system] ';
+      const text1 = 'Initializing heart.PROTOCOL_v2.0...';
+      line1.innerHTML = `<span class="sys-tag">${prefix1}</span><span class="sys-text" id="t1"></span>`;
+      const t1 = document.getElementById('t1');
+      for (let i = 0; i < text1.length; i++) {
+        t1.textContent += text1[i];
+        await sleep(30);
+      }
+
+      await sleep(180);
+      line2.innerHTML = `<span class="status-tag">[status] </span><span class="status-ok" id="t2"></span>`;
+      const t2 = document.getElementById('t2');
+      const ok = 'READY';
+      for (let i = 0; i < ok.length; i++) {
+        t2.textContent += ok[i];
+        await sleep(45);
+      }
+
+      await sleep(200);
+      line3.classList.add('visible');
+      await sleep(220);
+      btnWrap.classList.add('visible');
+      await sleep(220);
+      hint.classList.add('visible');
+    }
+    typeIntro();
+
+    const pyLines = [
+      '<span class="kw">import</span> math, random, time',
+      '',
+      'LOVE = [<span class="st">"Я тебя люблю"</span>, <span class="st">"I love you"</span>, <span class="st">"Te amo"</span>, <span class="st">"Je t\'aime"</span>,',
+      '        <span class="st">"Ti amo"</span>, <span class="st">"Ich liebe dich"</span>, <span class="st">"Eu te amo"</span>, <span class="st">"Я тебе кохаю"</span>]',
+      'RED, WHITE = (<span class="nu">255</span>, <span class="nu">72</span>, <span class="nu">62</span>), (<span class="nu">255</span>, <span class="nu">255</span>, <span class="nu">255</span>)',
+      '',
+      '<span class="kw">def</span> <span class="fn">outline</span>(rows=<span class="nu">22</span>):',
+      '    <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(rows * <span class="nu">2</span>):',
+      '        t = <span class="nu">2</span> * math.pi * i / (rows * <span class="nu">2</span>)',
+      '        <span class="kw">yield</span> <span class="nu">16</span> * math.<span class="fn">sin</span>(t) ** <span class="nu">3</span>, <span class="nu">13</span> * math.<span class="fn">cos</span>(t)',
+      '',
+      '<span class="kw">def</span> <span class="fn">inside</span>(rows=<span class="nu">22</span>):',
+      '    <span class="kw">for</span> row <span class="kw">in</span> <span class="fn">range</span>(rows):',
+      '        left, right = <span class="fn">edges</span>(row)',
+      '        <span class="kw">while</span> left < right:',
+      '            word = random.<span class="fn">choice</span>(LOVE)',
+      '            <span class="kw">yield</span> left + <span class="fn">len</span>(word) / <span class="nu">2</span>, row, word',
+      '            left += <span class="fn">len</span>(word) + <span class="nu">1</span>',
+      '',
+      '<span class="kw">def</span> <span class="fn">light</span>(screen, x, y, word):',
+      '    screen.<span class="fn">put</span>(x, y, word, <span class="fn">mix</span>(RED, WHITE, <span class="nu">1.0</span>))',
+      '    screen.<span class="fn">fade</span>(word, to=RED, seconds=<span class="nu">0.45</span>)',
+      '',
+      '<span class="kw">def</span> <span class="fn">play</span>(screen):',
+      '    screen.<span class="fn">music</span>(<span class="st">"love.mp3"</span>, loop=<span class="kw">True</span>)',
+      '    <span class="kw">for</span> x, y <span class="kw">in</span> <span class="fn">outline</span>():',
+      '        <span class="fn">light</span>(screen, x, y, random.<span class="fn">choice</span>(LOVE))',
+      '        time.<span class="fn">sleep</span>(<span class="nu">0.12</span>)',
+      '    <span class="kw">for</span> x, y, word <span class="kw">in</span> <span class="fn">inside</span>():',
+      '        <span class="fn">light</span>(screen, x, y, word)',
+      '        time.<span class="fn">sleep</span>(<span class="nu">0.06</span>)',
+      '',
+      '<span class="kw">def</span> <span class="fn">shine</span>(screen, seconds):',
+      '    <span class="kw">while</span> seconds > <span class="nu">0</span>:',
+      '        screen.<span class="fn">pulse</span>(glow=<span class="nu">0.85</span>)',
+      '        time.<span class="fn">sleep</span>(<span class="nu">0.05</span>)'
+    ];
+
+    const codeContent = document.getElementById('code-content');
+    codeContent.innerHTML = pyLines.map((html, idx) =>
+      `<div class="cl"><span class="ln">${idx + 1}</span><span>${html}</span></div>`
+    ).join('');
+
+    let scrollY = 0;
+    let codeLineIdx = 0;
+    function stepCodeScroll(targetLine) {
+      const codeBody = document.getElementById('code-body');
+      const lineHeight = 17.05;
+      const maxScroll = Math.max(0, codeContent.scrollHeight - codeBody.clientHeight + 12);
+      const desired = Math.min(maxScroll, Math.max(0, targetLine * lineHeight - 34));
+      scrollY += (desired - scrollY) * 0.25;
+      codeContent.style.transform = `translateY(-${scrollY.toFixed(1)}px)`;
+    }
+
+    const LOVE = [
+      "Я тебя люблю", "I love you", "Te amo", "Je t'aime",
+      "Ti amo", "Ich liebe dich", "Eu te amo", "Я тебе кохаю",
+      "Seni seviyorum", "愛してる", "사랑해", "我爱你",
+      "Kocham cię", "Ik hou van jou", "Jag älskar dig",
+      "Anh yêu em", "Aku cinta kamu", "Σ' αγαπώ",
+      "मैं तुमसे प्यार करता हूँ"
+    ];
+
+    const canvas = document.getElementById('heart-canvas');
+    const ctx = canvas.getContext('2d');
+    const heartWrap = document.getElementById('heart-wrap');
+
+    let placed = [];
+    let animStarted = false;
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = heartWrap.clientWidth;
+      const h = heartWrap.clientHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      canvas.style.width = w + 'px';
+      canvas.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function heartPoint(t) {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      return { x, y };
+    }
+
+    const heartPoly = [];
+    for (let i = 0; i < 240; i++) {
+      heartPoly.push(heartPoint((i / 240) * Math.PI * 2));
+    }
+
+    function isInsideHeart(px, py) {
+      let inside = false;
+      for (let i = 0, j = heartPoly.length - 1; i < heartPoly.length; j = i++) {
+        const xi = heartPoly[i].x, yi = heartPoly[i].y;
+        const xj = heartPoly[j].x, yj = heartPoly[j].y;
+        const intersect = ((yi > py) !== (yj > py)) &&
+          (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function mixColor(f) {
+      const r = 255;
+      const g = Math.round(72 + (255 - 72) * f);
+      const b = Math.round(62 + (255 - 62) * f);
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function buildHeartPlan() {
+      const w = heartWrap.clientWidth;
+      const h = heartWrap.clientHeight;
+      const scale = Math.min(w / 38, h / 35);
+      const cx = w / 2;
+      const cy = h / 2 + scale * 1.4;
+      const fontSize = Math.max(8, Math.min(12.5, scale * 0.8));
+
+      ctx.font = `600 ${fontSize}px ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+      const outlineItems = [];
+      const outlineBoxes = [];
+
+      // Контур по часовой стрелке: начинаем с правого верхнего склона
+      const outlineSteps = 56;
+      for (let i = 0; i < outlineSteps; i++) {
+        const frac = i / outlineSteps;
+        const t = (frac + 0.08) * Math.PI * 2;
+        const p = heartPoint(t);
+        const x = cx + p.x * scale;
+        const y = cy + p.y * scale;
+        const word = LOVE[i % LOVE.length];
+        const width = ctx.measureText(word).width;
+        const height = fontSize * 1.15;
+
+        const overlaps = outlineBoxes.some(b =>
+          Math.abs(b.x - x) < (b.w + width) * 0.45 &&
+          Math.abs(b.y - y) < (b.h + height) * 0.72
+        );
+        if (!overlaps) {
+          outlineItems.push({ x, y, word, size: fontSize, type: 'outline' });
+          outlineBoxes.push({ x, y, w: width, h: height });
+        }
+      }
+
+      // Внутреннее заполнение строка за строкой сверху вниз
+      const insideItems = [];
+      const rowStep = 1.85;
+      for (let hy = -11.5; hy <= 14.5; hy += rowStep) {
+        let hx = -15.5;
+        while (hx < 15.5) {
+          if (isInsideHeart(hx, hy)) {
+            const word = LOVE[Math.floor(Math.random() * LOVE.length)];
+            const wordPx = ctx.measureText(word).width;
+            const wordUnits = (wordPx + fontSize * 0.8) / scale;
+            const centerX = hx + wordUnits / 2;
+
+            if (isInsideHeart(centerX, hy) && isInsideHeart(hx + 0.3, hy) && isInsideHeart(hx + wordUnits - 0.3, hy)) {
+              const x = cx + centerX * scale;
+              const y = cy + hy * scale;
+
+              const hitsOutline = outlineBoxes.some(b =>
+                Math.abs(b.x - x) < (b.w + wordPx) * 0.46 &&
+                Math.abs(b.y - y) < (b.h + fontSize) * 0.65
+              );
+
+              if (!hitsOutline) {
+                insideItems.push({ x, y, word, size: fontSize * 0.92, type: 'inside' });
+              }
+            }
+            hx += Math.max(wordUnits, 3.2);
+          } else {
+            hx += 0.6;
+          }
+        }
+      }
+
+      return { outlineItems, insideItems };
+    }
+
+    function renderLoop() {
+      const now = performance.now();
+      const w = heartWrap.clientWidth;
+      const h = heartWrap.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowBlur = 0;
+
+      for (let i = 0; i < placed.length; i++) {
+        const it = placed[i];
+        const age = (now - it.born) / 1000;
+        const fade = Math.max(0, 1 - age / 0.45); // короткий переход из белого в ровный красный
+
+        ctx.font = `${it.type === 'outline' ? 700 : 500} ${it.size}px ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.fillStyle = mixColor(fade);
+        ctx.fillText(it.word, it.x, it.y);
+      }
+
+      stepCodeScroll(codeLineIdx);
+      requestAnimationFrame(renderLoop);
+    }
+
+    async function startHeartAnimation() {
+      if (animStarted) return;
+      animStarted = true;
+
+      intro.classList.add('hidden');
+      stage.classList.add('visible');
+
+      resizeCanvas();
+      requestAnimationFrame(renderLoop);
+
+      const { outlineItems, insideItems } = buildHeartPlan();
+
+      // Этап 1: контур из слов
+      codeLineIdx = 7;
+      for (let i = 0; i < outlineItems.length; i++) {
+        placed.push({ ...outlineItems[i], born: performance.now() });
+        codeLineIdx = 7 + Math.min(3, Math.floor(i / 6));
+        await sleep(120);
+      }
+
+      await sleep(250);
+
+      // Этап 2: постепенное заполнение внутри теми же словами
+      codeLineIdx = 12;
+      for (let i = 0; i < insideItems.length; i++) {
+        placed.push({ ...insideItems[i], born: performance.now() });
+        codeLineIdx = 12 + Math.min(18, Math.floor(i / 4));
+        await sleep(75);
+      }
+    }
+
+    intro.addEventListener('click', startHeartAnimation);
+    document.getElementById('secret-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      startHeartAnimation();
+    });
+
+    window.addEventListener('resize', () => {
+      if (animStarted) resizeCanvas();
+    });
+  </script>
+</body>
+</html>
